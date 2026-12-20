@@ -133,7 +133,7 @@ label{color:var(--muted);font-size:12px}.formgrid{display:grid;grid-template-col
 <div class="card"><h2>System controls</h2><div class="actions"><button class="btn" onclick="refresh()">Refresh now</button><button class="btn" onclick="downloadLogs()">Export events</button><button class="btn" onclick="reboot()">Reboot device</button></div><div class="hint">Use the isolated lab network. Do not expose decoy services to the public internet.</div></div>
 </div>
 <div class="section"><div class="card"><h2>Wi-Fi configuration</h2><div class="formgrid"><div><label>Network SSID</label><input id="ssid" maxlength="32" placeholder="Your lab Wi-Fi"></div><div><label>Network password</label><input id="pass" type="password" maxlength="63" placeholder="Wi-Fi password"></div></div><div class="actions"><button class="btn" onclick="saveWifi()">Save Wi-Fi settings</button></div><div class="hint" id="saveMsg">Station mode is optional. The setup access point remains available.</div></div>
-<div class="card"><h2>Security notes</h2><p class="hint">This is an experimental embedded lab monitor, not a certified firewall. It sees connections sent to its own decoy services and DNS listener; it cannot passively inspect all traffic on another router.</p><p class="hint">Change the default dashboard password in firmware before enabling station mode on a shared network.</p></div></div>
+<div class="card"><h2>Security notes</h2><p class="hint">This is an experimental embedded lab monitor, not a certified firewall. It sees connections sent to its own decoy services and DNS listener; it cannot passively inspect all traffic on another router.</p><p class="hint">Telemetry endpoints are readable by any client connected to the SENTINEL setup AP. Keep the AP private. Configuration and reboot still require administrator authentication. Change the default credentials before enabling station mode on a shared network.</p></div></div>
 <div class="footer">SENTINEL v<span id="v2">—</span> · Local device dashboard · No cloud telemetry</div></main>
 <script>
 const $=id=>document.getElementById(id);
@@ -254,8 +254,18 @@ void handleRoot() {
   web.sendHeader("Pragma", "no-cache");
   web.send_P(200, "text/html; charset=utf-8", DASHBOARD);
 }
-void handleStatus() { if (authorized()) web.send(200, "application/json", statusJson()); }
-void handleEvents() { if (authorized()) web.send(200, "application/json", eventsJson()); }
+// Read-only telemetry endpoints are intentionally available to clients on
+// the isolated SENTINEL setup AP so dashboard polling cannot get stuck on
+// browser Basic-Auth prompts. Keep this AP private; configuration and reboot
+// remain administrator-authenticated below.
+void handleStatus() {
+  web.sendHeader("Cache-Control", "no-store");
+  web.send(200, "application/json", statusJson());
+}
+void handleEvents() {
+  web.sendHeader("Cache-Control", "no-store");
+  web.send(200, "application/json", eventsJson());
+}
 
 void handleConfig() {
   if (!authorized()) return;
