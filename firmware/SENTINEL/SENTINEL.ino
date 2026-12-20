@@ -136,14 +136,36 @@ label{color:var(--muted);font-size:12px}.formgrid{display:grid;grid-template-col
 <div class="card"><h2>Security notes</h2><p class="hint">This is an experimental embedded lab monitor, not a certified firewall. It sees connections sent to its own decoy services and DNS listener; it cannot passively inspect all traffic on another router.</p><p class="hint">Change the default dashboard password in firmware before enabling station mode on a shared network.</p></div></div>
 <div class="footer">SENTINEL v<span id="v2">—</span> · Local device dashboard · No cloud telemetry</div></main>
 <script>
-const $=id=>document.getElementById(id);let lastIds=new Set();
-async function api(path,opts={}){const r=await fetch(path,{...opts,headers:{'Content-Type':'application/json',...(opts.headers||{})}});if(!r.ok)throw Error(await r.text());return r.json()}
+const $=id=>document.getElementById(id);
+let apiAuth=null, refreshBusy=false;
+async function api(path,opts={}){
+  const makeHeaders=()=>({'Content-Type':'application/json',...(apiAuth?{'Authorization':'Basic '+apiAuth}:{}),...(opts.headers||{})});
+  let r=await fetch(path,{...opts,credentials:'same-origin',cache:'no-store',headers:makeHeaders()});
+  if(r.status===401){
+    const user=window.prompt('SENTINEL API login — username:','admin');
+    if(user===null) throw Error('Authentication cancelled');
+    const pass=window.prompt('SENTINEL API password:');
+    if(pass===null) throw Error('Authentication cancelled');
+    apiAuth=btoa(unescape(encodeURIComponent(user+':'+pass)));
+    r=await fetch(path,{...opts,credentials:'same-origin',cache:'no-store',headers:makeHeaders()});
+  }
+  if(!r.ok){const body=await r.text();throw Error('HTTP '+r.status+' '+(body||r.statusText));}
+  return r.json();
+}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-async function refresh(){try{const s=await api('/api/status');$('state').textContent='ONLINE';$('version').textContent='firmware '+s.version;$('v2').textContent=s.version;$('connections').textContent=s.connections;$('dns').textContent=s.dnsQueries;$('alerts').textContent=s.alerts;$('heap').textContent=Math.round(s.freeHeap/1024);
-$('network').innerHTML='<p><span class="status"><i class="dot"></i> '+(s.staConnected?'Station connected':'Setup access point active')+'</span></p><p>AP: '+esc(s.apSsid)+' · '+esc(s.apIp)+'</p><p>STA: '+esc(s.staIp||'not connected')+'</p><p>Uptime: '+esc(s.uptime)+'</p><p>Chip: '+esc(s.chip)+' · Flash: '+esc(s.flashMb)+' MB</p>';
-$('services').innerHTML=s.services.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+x.port+'</td><td>'+(x.enabled?'<span class="status">ON</span>':'OFF')+'</td><td>'+x.hits+'</td></tr>').join('');
-const e=await api('/api/events');$('events').innerHTML=e.events.length?e.events.slice().reverse().map(x=>'<div class="event"><small>'+esc(x.time)+'</small><div><b>'+esc(x.type)+'</b><br><small>'+esc(x.source)+' · '+esc(x.detail)+'</small></div><span class="sev '+(x.severity==='HIGH'?'high':x.severity==='WARN'?'warn':'')+'">'+esc(x.severity)+'</span></div>').join(''):'<p class="hint">No events yet. Your lab is quiet.</p>';
-}catch(err){$('state').textContent='OFFLINE';}}
+function showError(err){$('state').textContent='API ERROR';$('network').textContent='Dashboard API error: '+err.message;}
+async function refresh(){
+ if(refreshBusy)return; refreshBusy=true;
+ try{
+  const s=await api('/api/status');
+  $('state').textContent='ONLINE';$('version').textContent='firmware '+s.version;$('v2').textContent=s.version;
+  $('connections').textContent=s.connections;$('dns').textContent=s.dnsQueries;$('alerts').textContent=s.alerts;$('heap').textContent=(s.freeHeap/1024).toFixed(1);
+  $('network').innerHTML='<p><span class="status"><i class="dot"></i> '+(s.staConnected?'Station connected':'Setup access point active')+'</span></p><p>AP: '+esc(s.apSsid)+' · '+esc(s.apIp)+'</p><p>STA: '+esc(s.staIp||'not connected')+'</p><p>Uptime: '+esc(s.uptime)+'</p><p>Chip: '+esc(s.chip)+' · Flash: '+esc(s.flashMb)+' MB</p>';
+  $('services').innerHTML=s.services.map(x=>'<tr><td>'+esc(x.name)+'</td><td>'+x.port+'</td><td>'+(x.enabled?'<span class="status">ON</span>':'OFF')+'</td><td>'+x.hits+'</td></tr>').join('');
+  const e=await api('/api/events');
+  $('events').innerHTML=e.events.length?e.events.slice().reverse().map(x=>'<div class="event"><small>'+esc(x.time)+'</small><div><b>'+esc(x.type)+'</b><br><small>'+esc(x.source)+' · '+esc(x.detail)+'</small></div><span class="sev '+(x.severity==='HIGH'?'high':x.severity==='WARN'?'warn':'')+'">'+esc(x.severity)+'</span></div>').join(''):'<p class="hint">No events yet. Your lab is quiet.</p>';
+ }catch(err){showError(err);}finally{refreshBusy=false;}
+}
 async function saveWifi(){try{await api('/api/config',{method:'POST',body:JSON.stringify({ssid:$('ssid').value,password:$('pass').value})});$('saveMsg').textContent='Saved. Device will attempt to connect.'}catch(e){$('saveMsg').textContent='Save failed: '+e.message}}
 async function downloadLogs(){const d=await api('/api/events');const b=new Blob([JSON.stringify(d,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='sentinel-events.json';a.click();URL.revokeObjectURL(a.href)}
 async function reboot(){if(confirm('Reboot SENTINEL?')){await api('/api/reboot',{method:'POST',body:'{}'});}}
