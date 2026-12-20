@@ -77,11 +77,11 @@ uint32_t nextEventId = 1;
 
 String deviceName = "SENTINEL";
 String apSsid = "SENTINEL-LAB";
-String apPassword = "SentinelLab-8264";
+String apPassword = "S-8264";
 String staSsid;
 String staPassword;
 String adminUser = "admin";
-String adminPassword = "ChangeThis-Sentinel-Password";
+String adminPassword = "S-8264";
 bool staEnabled = false;
 bool dnsEnabled = true;
 bool detectionEnabled = true;
