@@ -247,7 +247,11 @@ String statusJson() {
 }
 
 void handleRoot() {
-  if (!authorized()) return;
+  // Serve the dashboard shell without an HTTP-auth challenge. The page then
+  // authenticates its JSON API requests explicitly, avoiding browser-native
+  // Basic Auth handling that can interfere with background fetch() requests.
+  web.sendHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+  web.sendHeader("Pragma", "no-cache");
   web.send_P(200, "text/html; charset=utf-8", DASHBOARD);
 }
 void handleStatus() { if (authorized()) web.send(200, "application/json", statusJson()); }
@@ -386,8 +390,7 @@ void setup() {
   addEvent("SYSTEM", "local", "SENTINEL startup complete");
   Serial.printf("[+] Dashboard: http://%s/\n", WiFi.softAPIP().toString().c_str());
   Serial.printf("[+] AP SSID: %s\n", apSsid.c_str());
-  Serial.printf("[+] AP password: %s\n", apPassword.c_str());
-  Serial.printf("[!] Dashboard login: %s / %s\n", adminUser.c_str(), adminPassword.c_str());
+  Serial.println("[!] Dashboard and AP credentials are configured locally; secrets are not printed.");
 }
 
 void loop() {
