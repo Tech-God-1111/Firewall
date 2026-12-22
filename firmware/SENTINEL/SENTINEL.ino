@@ -6185,35 +6185,10 @@ static void mpuTryInit(uint8_t idx) {
     m.online = false;
 
     /*
-     * MPU-A gets a controlled I2C controller/bus recovery after repeated failed
-     * initialisations. If the bus recovers, reconfigure MPU-B as well because
-     * Wire was restarted. MPU-B is never taken offline just because MPU-A failed.
+     * Do not reset the shared I2C controller because one device is absent.
+     * MPU-B may be healthy on this bus; keep it online and retry MPU-A
+     * independently on the normal reinitialisation interval.
      */
-    if (idx == 0 && m.initErrors > 0 &&
-        (m.initErrors % MPU_RECOVERY_EVERY) == 0) {
-      bool busRecovered = i2cRecoverBus();
-      addEvent("SENSOR", "i2c",
-        busRecovered ? "I2C controller/bus recovery completed; retrying both IMUs"
-                     : "I2C recovery attempted; SDA/SCL still not released",
-        busRecovered ? "INFO" : "WARN");
-
-      if (busRecovered) {
-        MpuSensor &other = mpu[1];
-        if (other.online && !mpuInit(other)) {
-          other.online = false;
-          addEvent("SENSOR", MPU_SRC[1],
-            "MPU6050 B needs reinitialisation after I2C recovery", "WARN");
-        }
-        if (mpuInit(m)) {
-          m.online = true;
-          m.everOk = true;
-          m.primed = false;
-          addEvent("SENSOR", MPU_SRC[0],
-            "MPU6050 A recovered after I2C controller/bus reset", "INFO");
-          return;
-        }
-      }
-    }
 
     if (wasOnline) {
       addEvent("SENSOR", MPU_SRC[idx], String("MPU6050 ") + MPU_LABEL[idx] + " re-initialisation failed", "WARN");
@@ -6318,6 +6293,19 @@ static void sensorsBegin() {
   if (wireReady) {
     Wire.setClock(I2C_CLOCK_HZ);
     Wire.setTimeOut(I2C_TIMEOUT_MS);
+
+    /* One complete address scan at boot; report ACKs without resetting the bus. */
+    String scan = "I2C scan GPIO 4/5 ACK:";
+    uint8_t found = 0;
+    for (uint8_t addr = 0x08; addr <= 0x77; addr++) {
+      if (i2cProbe(addr)) {
+        scan += " 0x" + String(addr, HEX);
+        found++;
+      }
+    }
+    if (found == 0) scan += " none";
+    addEvent("SENSOR", "i2c", scan, found ? "INFO" : "WARN");
+
     uint32_t now = millis();
     for (uint8_t i = 0; i < MPU_COUNT; i++) {
       if (mpuInit(mpu[i])) {
