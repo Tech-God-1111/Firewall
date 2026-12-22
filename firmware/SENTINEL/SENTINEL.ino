@@ -997,7 +997,8 @@ html[data-theme="light"] .switch-row input:checked+.switch::after{background:#F4
 .code-box{font-family:var(--f-mono);font-size:12px;line-height:1.5;white-space:pre-wrap;word-break:break-word;background:var(--code-bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:10px 0 0;color:var(--text);max-height:180px;overflow:auto}
 .method-tags{display:flex;gap:4px;flex-wrap:wrap}
 .tbl td .btn.tiny{margin:0}
-.tbl.wide{min-width:860px}.decoy-stats{flex-wrap:wrap;gap:10px 22px}
+.tbl.wide{min-width:860px}
+.decoy-stats{flex-wrap:wrap;gap:10px 22px}
 .decoy-stats .decoy-last{font-size:13px;font-family:var(--f-mono);font-weight:600;white-space:nowrap}
 @media (max-width:1020px){.checks{grid-template-columns:1fr}.topo{flex-direction:column}.topo-node{flex:1 1 auto}.topo-link{flex:0 0 26px;flex-direction:row;height:26px;gap:8px}}
 @media (max-width:720px){.formgrid3{grid-template-columns:1fr}.tool-line .btn{width:100%}.spark{height:64px}.panel-grid>.panel>.panel-grid{grid-template-columns:1fr}}
@@ -1996,6 +1997,7 @@ html[data-theme="light"] .switch-row input:checked+.switch::after{background:#F4
       document.documentElement.style.setProperty('--py', spotY + 'px');
     });
   }, { passive: true });
+
   /* ---------- toasts + copy ---------- */
   function showToast(msg, type, title) {
     var wrap = $('#toasts'); if (!wrap) return;
@@ -2995,7 +2997,8 @@ html[data-theme="light"] .switch-row input:checked+.switch::after{background:#F4
     hr.push(kvRow('Free heap', (Math.round(Number(s.freeHeap) / 102.4) / 10) + ' KB of internal RAM'));
     hr.push(kvRow('Lowest free heap', s.minFreeHeap != null ? ((Math.round(Number(s.minFreeHeap) / 102.4) / 10) + ' KB since boot') : 'Not reported'));
     hr.push(kvRow('PSRAM', (s.psramMb ? ((s.psramFree != null && Number(s.psramFree) > 0) ? (Math.round(Number(s.psramFree) / 1024) + ' KB free of ' + s.psramMb + ' MB') : ('Not in use - ' + s.psramMb + ' MB available')) : 'Not reported')));
-    hr.push(kvRow('CPU', s.cpuMhz ? (s.cpuMhz + ' MHz') : 'Not reported'));    hr.push(kvRow('Uptime', s.uptime, true));
+    hr.push(kvRow('CPU', s.cpuMhz ? (s.cpuMhz + ' MHz') : 'Not reported'));
+    hr.push(kvRow('Uptime', s.uptime, true));
     hr.push(kvRow('Flash', s.flashMb + ' MB'));
     hr.push(kvRow('Station state', staTag(s.staState || (dg && dg.staState))));
     hr.push(kvRow('AP clients', dg ? String(dg.apClients) : '-'));
@@ -3994,7 +3997,8 @@ bool parseIpv4(const String &s, IPAddress &out) {
   }
   if (parts != 4) return false;
   out = IPAddress(oct[0], oct[1], oct[2], oct[3]);
-  return true;}
+  return true;
+}
 
 String base64Encode(const String &in) {
   static const char *tbl =
@@ -4993,7 +4997,8 @@ void diagLoop() {
   }
 
   if (diagStage == DST_DNS_SEND) {
-    IPAddress srv = WiFi.dnsIP(0);    if ((uint32_t)srv == 0) {
+    IPAddress srv = WiFi.dnsIP(0);
+    if ((uint32_t)srv == 0) {
       diagCheckFinal(2, false, 0, "No DNS server address from DHCP", "");
       diagFinishCycle();
       return;
@@ -5992,7 +5997,8 @@ static bool mpuReadReg(uint8_t addr, uint8_t reg, uint8_t *buf, uint8_t n) {
 static bool mpuWriteReg(uint8_t addr, uint8_t reg, uint8_t val) {
   Wire.beginTransmission(addr);
   Wire.write(reg);
-  Wire.write(val);  return Wire.endTransmission() == 0;
+  Wire.write(val);
+  return Wire.endTransmission() == 0;
 }
 
 /* 0x68 is the MPU6050 default; some clones answer 0x69, 0x70, 0x72 or 0x98. */
@@ -6991,7 +6997,8 @@ String checkJson(uint8_t idx) {
 String diagHistoryJson() {
   String out = "[";
   bool first = true;
-  uint32_t now = millis();  for (uint8_t k = 0; k < diagHistCount; k++) {
+  uint32_t now = millis();
+  for (uint8_t k = 0; k < diagHistCount; k++) {
     uint8_t idx = (diagHistHead + DIAG_HISTORY_MAX - 1 - k) % DIAG_HISTORY_MAX;
     DiagHistoryEntry &h = diagHistory[idx];
     if (!h.used) continue;
@@ -7990,7 +7997,8 @@ void handleSensorsConfig() {
   sensorThresholdsClamp();
   if (nextPolarity != ir.polarityMode) {
     ir.polarityMode = nextPolarity;
-    /* Applies before the next sample: re-evaluate the pin level against the     * new polarity without blocking the request. */
+    /* Applies before the next sample: re-evaluate the pin level against the
+     * new polarity without blocking the request. */
     if (ir.polarityMode == 0) { ir.activeLevel = LOW; ir.polarityKnown = true; }
     else if (ir.polarityMode == 1) { ir.activeLevel = HIGH; ir.polarityKnown = true; }
     else { ir.polarityKnown = false; irDetectPolarity(); }
